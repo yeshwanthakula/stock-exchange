@@ -1,0 +1,189 @@
+void process(Order order);    // receives a COPY
+void process(Order& order);   // receives a REFERENCE (can modify original)
+void process(Order&& order);  // receives a MOVABLE reference
+
+
+
+const Type&   // "I'll read from it, not modify it"
+Type&&        // "I'll steal from it, leave it empty"
+
+
+TypeValueType&Reference (alias to existing object)Type&&Rvalue reference (movable/temporary)const Type&Read-only reference
+
+
+operator=              // this is the assignment operator (=)
+(const OrderBook&)     // takes a const reference to another OrderBook
+OrderBook&             // returns a reference to self
+= delete               // "don't allow this"
+
+
+int getValue() { return 42; }
+
+auto& x = getValue();   // ERROR: can't bind lvalue reference to temporary
+auto x = getValue();    // FINE: copy the temporary into x
+
+
+
+An iterator is not a pointer, but it behaves like one.
+An iterator is a class/object that overloads the * operator to act like a pointer:
+cppstd::list<Order>::iterator order_iter;  // This is an OBJECT, not a raw pointer
+
+// Inside std::list::iterator class, something like:
+class iterator {
+    Node* internal_ptr;
+public:
+    Order& operator*() {   // Overloaded * operator
+        return internal_ptr->data;
+    }
+};
+
+
+
+OrderLocation  loc;   // Value     → use loc.member
+OrderLocation& loc;   // Reference → use loc.member  (same as value)
+OrderLocation* loc;   // Pointer   → use loc->member (or (*loc).member)
+
+
+So when you see auto& on the left, ask yourself: "Is the right side something with a permanent address, or a temporary?"
+
+
+
+Understanding make file 
+
+Let me break it down piece by piece.
+
+## Variables (like constants)
+
+```makefile
+CXX := g++                    # compiler to use
+CXXFLAGS := -std=c++17 -Wall -Wextra -O2 -g   # compiler flags
+INCLUDES := -I./include       # where to find headers
+
+BUILD_DIR := build
+SRC_DIR := src
+TEST_DIR := tests
+```
+
+Just storing strings in variables. `$(CXX)` later means "substitute g++ here".
+
+## Flags explained
+
+```
+-std=c++17   → use C++17 standard
+-Wall        → enable common warnings
+-Wextra      → enable extra warnings
+-O2          → optimize the code
+-g           → include debug info
+-I./include  → look for headers in ./include folder
+-c           → compile only, don't link (produces .o file)
+```
+
+## The core pattern: targets
+
+```makefile
+target: dependencies
+	command to run
+```
+
+Meaning: "To build `target`, first ensure `dependencies` exist, then run the command."
+
+## Your actual rules explained
+
+```makefile
+$(BUILD_DIR)/orderbook.o: $(SRC_DIR)/orderbook.cpp
+	@mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+```
+
+This says:
+- To build `build/orderbook.o`
+- You need `src/orderbook.cpp`
+- First create build directory (`@` means don't print this command)
+- Then compile
+
+**Magic variables:**
+```
+$<  →  first dependency (src/orderbook.cpp)
+$@  →  target name (build/orderbook.o)
+$^  →  all dependencies
+```
+
+## The chain of what happens
+
+When you run `make test-orderbook`:
+
+```
+make test-orderbook
+    ↓ needs
+$(TEST_ORDERBOOK)  →  build/test_orderbook
+    ↓ needs
+$(BUILD_DIR)/orderbook.o  +  tests/test_orderbook.cpp
+    ↓ needs
+src/orderbook.cpp
+```
+
+Make walks backwards, builds what's missing, then runs.
+
+## .PHONY
+
+```makefile
+.PHONY: all clean test
+```
+
+"These aren't real files—always run these rules even if a file named `clean` exists."
+
+## Simplified mental model
+
+```makefile
+# "make all" builds both test executables
+all: build/test_orderbook build/test_matching_engine
+
+# to get .o file, compile .cpp
+build/orderbook.o: src/orderbook.cpp
+	g++ [flags] -c src/orderbook.cpp -o build/orderbook.o
+
+# to get test executable, link .o with test.cpp
+build/test_orderbook: build/orderbook.o tests/test_orderbook.cpp
+	g++ [flags] build/orderbook.o tests/test_orderbook.cpp -o build/test_orderbook
+
+# "make clean" deletes everything
+clean:
+	rm -rf build/
+```
+
+Try running `make all` and see what commands it prints. That'll make it concrete.
+
+
+
+
+Correct. It's not a `.o` file—it's the **final executable**.
+
+```
+.cpp  →  .o  →  executable
+source    object   runnable program
+code      file
+```
+
+**The difference:**
+
+| File | What it is | Can you run it? |
+|------|-----------|-----------------|
+| `orderbook.cpp` | source code | no |
+| `orderbook.o` | compiled code, but incomplete | no |
+| `test_orderbook` | linked executable with `main()` | **yes** |
+
+```bash
+./build/test_orderbook   # runs your test
+```
+
+**Why `.o` files can't run:**
+
+They're just compiled pieces. They might call functions that live in other `.o` files. The **linker** combines all the `.o` files together and resolves all the function calls into one runnable program.
+
+```
+orderbook.o  ─┐
+              ├──→ linker ──→ test_orderbook (executable)
+test_orderbook.cpp ─┘
+```
+
+On Linux/Mac, executables often have no extension. On Windows, they'd be `.exe`.

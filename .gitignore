@@ -1,0 +1,32 @@
+/*************  ✨ Windsurf Command ⭐  *************/
+# VSCode
+.vscode
+*.vscode
+
+# IDEs
+*.idea
+*.ipynb_checkpoints
+*.pycharm
+*.swp
+*.swo
+*.swn
+*.vs
+
+# OS generated files
+Thumbs.db
+.DS_Store
+.DS_Store (r)
+ehthumbs.db
+ehthumbs_vista.db
+
+# Application specific ignore files
+coverage.xml
+.tox
+local_settings.xml
+db.sqlite3
+db.sqlite3-journal
+*.egg-info
+dist
+build
+__pycache__/
+/*******  5fd438e0-7db5-4797-ac75-5da39e08f8ea  *******/
