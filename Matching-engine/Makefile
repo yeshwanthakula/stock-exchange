@@ -8,7 +8,7 @@
 
 CXX := g++
 CXXFLAGS := -std=c++20 -Wall -Wextra -O2 -g -I/opt/homebrew/include
-LIBS := -L/opt/homebrew/lib -lfmt # Link with fmt library on local 
+LIBS := -L/opt/homebrew/lib -lfmt -lzmq # Link with fmt library on local 
 INCLUDES := -I./include/exchange
 
 BUILD_DIR := build

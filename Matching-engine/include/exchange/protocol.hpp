@@ -218,6 +218,80 @@ public:
 class MessageEncoder {
     // this class encodes the response messages to be sent over the wire
 public:
+    // -------------------------------------------------------------------
+    // ZMQ versions (no length prefix - ZMQ handles framing)
+    // -------------------------------------------------------------------
+
+    [[nodiscard]] static std::vector<uint8_t> encodeOrderAckZMQ(const OrderAck& ack) {
+        // type(1) + order_id(8) = 9 bytes
+        std::vector<uint8_t> buf(9);
+        buf[0] = static_cast<uint8_t>(MessageType::OrderAck);
+        uint64_t order_id_be = to_network64(ack.order_id);
+        std::memcpy(buf.data() + 1, &order_id_be, 8);
+        return buf;
+    }
+
+    [[nodiscard]] static std::vector<uint8_t> encodeOrderRejectZMQ(const OrderReject& reject) {
+        // type(1) + order_id(8) + reason(1) = 10 bytes
+        std::vector<uint8_t> buf(10);
+        buf[0] = static_cast<uint8_t>(MessageType::OrderReject);
+        uint64_t order_id_be = to_network64(reject.order_id);
+        std::memcpy(buf.data() + 1, &order_id_be, 8);
+        buf[9] = static_cast<uint8_t>(reject.reason);
+        return buf;
+    }
+
+    [[nodiscard]] static std::vector<uint8_t> encodeTradeZMQ(const WireTrade& trade) {
+        // type(1) + order_id(8) + symbol(8) + side(1) + price(8) + qty(8) + ts(8) = 42 bytes
+        std::vector<uint8_t> buf(42);
+        std::size_t offset = 0;
+
+        buf[offset++] = static_cast<uint8_t>(MessageType::Trade);
+
+        uint64_t order_id_be = to_network64(trade.order_id);
+        std::memcpy(buf.data() + offset, &order_id_be, 8);
+        offset += 8;
+
+        std::memcpy(buf.data() + offset, trade.symbol, SYMBOL_SIZE);
+        offset += SYMBOL_SIZE;
+
+        buf[offset++] = static_cast<uint8_t>(trade.side);
+
+        uint64_t price_be = to_network64(static_cast<uint64_t>(trade.price));
+        std::memcpy(buf.data() + offset, &price_be, 8);
+        offset += 8;
+
+        uint64_t qty_be = to_network64(static_cast<uint64_t>(trade.quantity));
+        std::memcpy(buf.data() + offset, &qty_be, 8);
+        offset += 8;
+
+        uint64_t ts_be = to_network64(static_cast<uint64_t>(trade.timestamp));
+        std::memcpy(buf.data() + offset, &ts_be, 8);
+
+        return buf;
+    }
+
+    [[nodiscard]] static std::vector<uint8_t> encodeCancelAckZMQ(const CancelAck& ack) {
+        std::vector<uint8_t> buf(9);
+        buf[0] = static_cast<uint8_t>(MessageType::CancelAck);
+        uint64_t order_id_be = to_network64(ack.order_id);
+        std::memcpy(buf.data() + 1, &order_id_be, 8);
+        return buf;
+    }
+
+    [[nodiscard]] static std::vector<uint8_t> encodeCancelRejectZMQ(const CancelReject& reject) {
+        std::vector<uint8_t> buf(10);
+        buf[0] = static_cast<uint8_t>(MessageType::CancelReject);
+        uint64_t order_id_be = to_network64(reject.order_id);
+        std::memcpy(buf.data() + 1, &order_id_be, 8);
+        buf[9] = static_cast<uint8_t>(reject.reason);
+        return buf;
+    }
+
+    // -------------------------------------------------------------------
+    // Original versions with length prefix (for backward compatibility)
+    // -------------------------------------------------------------------
+
     // Encode OrderAck response
     [[nodiscard]] static std::vector<uint8_t> encodeOrderAck(const OrderAck& ack) {
         // Total: header(5) + order_id(8) = 13 bytes
